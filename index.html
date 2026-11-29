@@ -1,0 +1,1114 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AviPay: avisos de pago con voz</title>
+<meta name="description" content="AviPay dice en voz alta cada pago que recibes en tu billetera: quién te pagó y cuánto. Para negocios que no pueden estar mirando el teléfono.">
+<meta name="theme-color" content="#43107F">
+<link rel="icon" type="image/png" href="assets/favicon.png">
+<link rel="apple-touch-icon" href="assets/icono.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="es_PE">
+<meta property="og:title" content="AviPay: avisos de pago con voz">
+<meta property="og:description" content="Tu teléfono dice en voz alta quién te pagó y cuánto. Tú sigues atendiendo.">
+<meta property="og:url" content="https://avipay.github.io/">
+<meta property="og:image" content="https://avipay.github.io/assets/portada.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="assets/dm-sans-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/dm-sans-regular.woff2" as="font" type="font/woff2" crossorigin>
+<script>document.documentElement.classList.add('js')</script>
+<style>
+@font-face{font-family:"DM Sans";font-weight:400;font-display:swap;src:url(assets/dm-sans-regular.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-weight:500;font-display:swap;src:url(assets/dm-sans-medium.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-weight:600;font-display:swap;src:url(assets/dm-sans-semibold.woff2) format("woff2")}
+@font-face{font-family:"DM Sans";font-weight:700;font-display:swap;src:url(assets/dm-sans-bold.woff2) format("woff2")}
+
+:root{
+  --tinta:#1C0B33; --tinta-suave:#5A4A70;
+  --violeta-hondo:#43107F; --violeta:#5B169C; --magenta:#A51D97; --rosa:#D0409A;
+  --papel:#FBF9FE; --lila:#F1E9FB; --linea:#E2D5F4;
+  --dinero:#0A7D57; --dinero-claro:#3DDC97;
+  --noche:#150B1C; --noche-alta:#231729;
+  --f:"DM Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --ancho:1160px; --borde:clamp(20px,5vw,48px);
+  --suave:cubic-bezier(.2,.7,.2,1);
+}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;overflow-x:clip}
+body{margin:0;background:var(--papel);color:var(--tinta);font:400 17px/1.6 var(--f);-webkit-font-smoothing:antialiased;overflow-x:clip}
+img{max-width:100%;height:auto}
+h1,h2,h3,p{margin:0}
+a{color:inherit}
+button{font:inherit}
+:focus-visible{outline:3px solid var(--dinero-claro);outline-offset:3px;border-radius:8px}
+.ancho{width:100%;max-width:calc(var(--ancho) + var(--borde)*2);margin-inline:auto;padding-inline:var(--borde)}
+.oculto{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.saltar{position:absolute;left:16px;top:-80px;z-index:100;background:#fff;color:var(--violeta-hondo);padding:12px 18px;border-radius:12px;font-weight:600;transition:top .2s}
+.saltar:focus{top:16px}
+section[id]{scroll-margin-top:84px}
+
+h2{font-size:clamp(30px,4.3vw,52px);line-height:1.08;letter-spacing:-.028em;font-weight:700;max-width:19ch;text-wrap:balance}
+.entrada{font-size:clamp(18px,1.6vw,20px);color:var(--tinta-suave);max-width:54ch;margin-top:18px}
+
+/* Botones */
+.boton{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:54px;padding:10px 26px;border-radius:999px;border:0;cursor:pointer;text-decoration:none;font:600 17px/1.2 var(--f);transition:transform .15s var(--suave),box-shadow .25s,background-color .25s}
+.boton:hover{transform:translateY(-2px)}
+.boton:active{transform:scale(.97)}
+.boton.claro{background:#fff;color:var(--violeta-hondo);box-shadow:0 10px 30px -10px rgba(20,4,44,.5)}
+.boton.contorno{background:rgba(255,255,255,.12);color:#fff;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.6)}
+.boton.contorno:hover{background:rgba(255,255,255,.2)}
+.boton.marca{background:linear-gradient(120deg,var(--violeta),var(--magenta));color:#fff;box-shadow:0 12px 28px -12px rgba(91,22,156,.7)}
+.boton.luz{background:var(--luz,#E5A7FB);color:#1C0B33;transition:transform .15s var(--suave),background-color .4s}
+.boton.chico{min-height:42px;padding:6px 18px;font-size:15px}
+
+/* Ecualizador */
+.eq{display:inline-flex;align-items:center;gap:3px;height:18px}
+.eq i{width:3.5px;height:100%;border-radius:2px;background:currentColor;transform:scaleY(.35);transform-origin:center}
+.sonando .eq i{animation:barra .9s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:-.6s}.eq i:nth-child(3){animation-delay:-.3s}.eq i:nth-child(4){animation-delay:-.75s}
+@keyframes barra{0%,100%{transform:scaleY(.3)}50%{transform:scaleY(1)}}
+
+/* Cabecera */
+.cabecera{position:fixed;inset:0 0 auto 0;z-index:50;color:#fff;transition:background-color .3s,color .3s,box-shadow .3s}
+.cabecera .ancho{display:flex;align-items:center;gap:28px;height:72px}
+.marca-app{display:flex;align-items:center;min-height:44px;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.02em;text-decoration:none}
+.marca-app img{width:36px;height:36px;border-radius:10px;display:block}
+.cabecera nav{display:flex;gap:26px;margin-left:auto;font-size:15.5px;font-weight:500}
+.cabecera nav a{text-decoration:none;opacity:.86;transition:opacity .2s}
+.cabecera nav a:hover{opacity:1}
+.cabecera .boton{margin-left:6px}
+.cabecera .boton.chico{background:#fff;color:var(--violeta-hondo)}
+.cabecera.bajada{background:rgba(251,249,254,.93);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--tinta);box-shadow:0 1px 0 var(--linea)}
+.cabecera.bajada .boton.chico{background:var(--violeta);color:#fff}
+
+/* Portada */
+.hero{position:relative;color:#fff;overflow:hidden;padding:132px 0 clamp(96px,11vw,140px);
+  background:
+    radial-gradient(90% 80% at 105% -10%,#D0409A 0%,rgba(208,64,154,0) 58%),
+    radial-gradient(80% 90% at -10% 110%,#3A0D70 0%,rgba(58,13,112,0) 62%),
+    linear-gradient(135deg,#47118A 0%,#5B169C 42%,#A51D97 100%)}
+.hero::before,.hero::after{content:"";position:absolute;border-radius:50%;background:rgba(255,255,255,.055);pointer-events:none}
+.hero::before{width:620px;height:620px;right:-140px;top:-220px}
+.hero::after{width:420px;height:420px;left:38%;bottom:-260px}
+.hero-rejilla{position:relative;z-index:1;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);gap:clamp(24px,5vw,72px);align-items:center}
+.hero h1{font-size:clamp(18px,1.7vw,22px);font-weight:500;line-height:1.35;letter-spacing:-.005em;opacity:.92;max-width:34ch;text-wrap:balance}
+.frase{margin-top:18px;font-size:clamp(36px,5.5vw,74px);font-weight:700;line-height:1.03;letter-spacing:-.036em;max-width:15ch;text-wrap:balance}
+.frase.karaoke .w{color:rgba(255,255,255,.4)}
+.frase.karaoke .w.dicha{color:#fff}
+.hero-acciones{display:flex;flex-wrap:wrap;gap:14px;margin-top:clamp(28px,3.4vw,44px)}
+.escuchar .tri{width:0;height:0;border-left:13px solid currentColor;border-top:8px solid transparent;border-bottom:8px solid transparent;margin-left:2px}
+.escuchar .eq{display:none;color:var(--magenta)}
+.escuchar.sonando .tri{display:none}
+.escuchar.sonando .eq{display:inline-flex}
+.hero-nota{margin-top:22px;font-size:15.5px;opacity:.86;max-width:46ch}
+.voz-estado{margin-top:10px;font-size:14.5px;min-height:1.5em;color:#FFE3F4}
+
+.hero-aparato{position:relative;justify-self:center;--tw:clamp(236px,24vw,310px)}
+.ondas{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+.ondas i{position:absolute;left:50%;top:50%;border-radius:50%;border:1.5px solid rgba(255,255,255,.3);translate:-50% -50%;opacity:.16}
+.ondas i:nth-child(1){width:calc(var(--tw)*1.5);height:calc(var(--tw)*1.5)}
+.ondas i:nth-child(2){width:calc(var(--tw)*2.05);height:calc(var(--tw)*2.05)}
+.ondas i:nth-child(3){width:calc(var(--tw)*2.6);height:calc(var(--tw)*2.6)}
+.hablando .ondas i{animation:onda 2.1s ease-out infinite}
+.hablando .ondas i:nth-child(2){animation-delay:.35s}.hablando .ondas i:nth-child(3){animation-delay:.7s}
+@keyframes onda{0%{transform:scale(.82);opacity:.75}100%{transform:scale(1.12);opacity:0}}
+
+.telefono{position:relative;width:var(--tw,300px);aspect-ratio:1/2.03;padding:calc(var(--tw,300px)*.03);border-radius:calc(var(--tw,300px)*.145);background:#120820;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16),0 44px 80px -24px rgba(16,3,38,.6),0 12px 26px rgba(16,3,38,.28)}
+.telefono img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:calc(var(--tw,300px)*.118)}
+.aviso-chip{position:absolute;right:calc(100% - 20px);top:-18px;display:flex;align-items:center;gap:12px;padding:12px 18px 12px 12px;border-radius:18px;background:#fff;color:var(--tinta);box-shadow:0 18px 40px -14px rgba(16,3,38,.55);white-space:nowrap}
+.aviso-chip .punto{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--dinero);flex:none}
+.aviso-chip .punto svg{width:20px;height:20px}
+.aviso-chip b{display:block;font-size:14px;font-weight:500;color:var(--tinta-suave);line-height:1.2}
+.aviso-chip span{display:block;font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:var(--dinero)}
+
+/* Secuencia de entrada (solo con JS y sin reducir movimiento) */
+.js .hero.prepara h1,.js .hero.prepara .frase,.js .hero.prepara .hero-acciones,.js .hero.prepara .hero-nota{opacity:0;transform:translateY(18px)}
+.js .hero.prepara .telefono{opacity:0;transform:translateY(60px)}
+.js .hero.prepara .aviso-chip{opacity:0;transform:translateY(-22px) scale(.94)}
+.hero h1,.hero .frase,.hero .hero-acciones,.hero .hero-nota{transition:opacity .7s var(--suave),transform .7s var(--suave)}
+.hero .frase{transition-delay:.08s}.hero .hero-acciones{transition-delay:.2s}.hero .hero-nota{transition-delay:.28s}
+.hero .telefono{transition:opacity .9s var(--suave) .15s,transform 1s var(--suave) .15s}
+.hero .aviso-chip{transition:opacity .5s var(--suave) .95s,transform .6s cubic-bezier(.3,1.5,.5,1) .95s}
+
+/* Hojas */
+.hoja{position:relative;z-index:2;background:var(--papel);border-radius:40px 40px 0 0;margin-top:-40px}
+.tramo{padding:clamp(72px,9vw,128px) 0}
+
+/* Pasos */
+.pasos{--g:clamp(24px,3.4vw,48px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--g);margin-top:clamp(40px,5vw,68px);list-style:none;padding:0}
+.paso{position:relative}
+.paso:not(:last-child)::before,.paso:not(:last-child)::after{content:"";position:absolute;left:44px;top:21px;width:calc(100% - 44px + var(--g));height:2px;background:var(--linea)}
+.paso:not(:last-child)::after{background:linear-gradient(90deg,var(--violeta),var(--rosa));transform-origin:left top;transition:transform .8s var(--suave) .35s}
+.paso:nth-child(2)::after{transition-delay:.85s}
+.js .pasos:not(.visto) .paso::after{transform:scale(0)}
+.paso .num{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:var(--papel);box-shadow:inset 0 0 0 2px var(--violeta);color:var(--violeta);font-weight:700;font-size:18px}
+.paso h3{font-size:22px;line-height:1.2;letter-spacing:-.015em;margin-top:22px}
+.paso p{color:var(--tinta-suave);margin-top:10px;max-width:34ch}
+.mini{display:flex;align-items:center;gap:10px;flex-wrap:wrap;line-height:1.35;min-height:64px;margin-top:22px;padding:14px 16px;border-radius:18px;background:var(--lila);font-size:15px;font-weight:500}
+.interruptor{margin-left:auto;width:46px;height:28px;border-radius:999px;background:#CDBEE0;position:relative;flex:none;transition:background-color .4s .9s}
+.interruptor::after{content:"";position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .4s var(--suave) .9s}
+.pasos.visto .interruptor,html:not(.js) .interruptor{background:var(--violeta)}
+.pasos.visto .interruptor::after,html:not(.js) .interruptor::after{transform:translateX(18px)}
+.ficha{padding:6px 14px;border-radius:999px;background:#fff;color:var(--tinta-suave);font-size:14.5px}
+.ficha.activa{background:var(--violeta);color:#fff}
+.mini.fila{flex-wrap:nowrap}
+.mini .eq{color:var(--magenta);height:20px;flex:none}
+.pasos.visto .mini .eq i{animation:barra .9s ease-in-out infinite}
+.js .paso{opacity:0;transform:translateY(22px);transition:opacity .7s var(--suave),transform .7s var(--suave)}
+.js .pasos.visto .paso{opacity:1;transform:none}
+.js .pasos.visto .paso:nth-child(2){transition-delay:.3s}
+.js .pasos.visto .paso:nth-child(3){transition-delay:.6s}
+
+/* Modo caja */
+.caja-bloque{background:var(--noche);color:#fff;border-radius:40px;padding:clamp(36px,5.5vw,84px) clamp(22px,5vw,76px);display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:clamp(32px,4.6vw,68px);align-items:center;max-width:1320px;margin-inline:auto}
+.caja-bloque h2{max-width:none;font-size:clamp(28px,3.3vw,42px);line-height:1.12}
+.caja-bloque .entrada{color:#CFC2D9}
+.lista-caja{list-style:none;padding:0;margin:26px 0 0;display:grid;gap:12px;color:#E9DFF0;font-size:16.5px}
+.lista-caja li{display:flex;gap:12px;align-items:baseline}
+.lista-caja li::before{content:"";width:8px;height:8px;border-radius:50%;background:#E5A7FB;flex:none;translate:0 -2px}
+
+.tableta{padding:10px;border-radius:30px;background:#2B1E33;box-shadow:0 40px 80px -30px #000,inset 0 0 0 1px rgba(255,255,255,.08)}
+.caja{--f1:#5B169C;--f2:#A51D97;--luz:#E5A7FB;position:relative;display:grid;aspect-ratio:16/10;border-radius:21px;overflow:hidden;overflow:clip;background:var(--noche);container-type:inline-size;font-size:16px}
+.caja-vista{position:relative;grid-area:1/1;min-width:0;padding:4.2cqw 4.6cqw;display:flex;flex-direction:column}
+.caja-barra{display:flex;align-items:center;gap:1.6cqw;font-size:clamp(13px,2.5cqw,17px);color:#CFC2D9}
+.caja-barra .eq{color:var(--luz);height:2.6cqw;min-height:14px;transition:color .4s}
+.caja-barra .eq i{animation:barra 1.1s ease-in-out infinite}
+.sello{margin-left:auto;padding:.5em 1.1em;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.35);color:#fff;font-weight:500}
+.caja-cuerpo{flex:1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4.4cqw;align-items:center}
+.caja-rotulo{font-size:clamp(13px,3cqw,22px);color:#CFC2D9}
+.caja-monto{font-weight:700;letter-spacing:-.04em;line-height:1;color:var(--luz);font-size:14.5cqw;white-space:nowrap;margin-top:.08em;transition:color .4s}
+.caja-monto small{font-size:.44em;font-weight:600;letter-spacing:-.02em;margin-right:.12em}
+.caja-nombre{font-weight:700;font-size:clamp(17px,4.6cqw,36px);letter-spacing:-.02em;line-height:1.15;margin-top:.5em}
+.caja-dato{font-size:clamp(13px,3cqw,22px);color:#CFC2D9;margin-top:.25em}
+.caja-hoy{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:2.4cqw 2.8cqw;border-radius:2.6cqw;background:var(--noche-alta);color:#CFC2D9;font-size:clamp(13px,2.4cqw,19px);white-space:nowrap}
+.caja-hoy strong{color:#fff;font-size:1.4em;letter-spacing:-.02em;white-space:nowrap}
+.caja-filas{list-style:none;margin:2.4cqw 0 0;padding:0;display:grid;gap:1.8cqw}
+.caja-filas li{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;font-size:clamp(13px,2.3cqw,18px);color:#CFC2D9;line-height:1.3}
+.caja-filas li>div{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.caja-filas b{display:block;color:#fff;font-weight:700;font-size:1.2em;letter-spacing:-.01em;overflow:hidden;text-overflow:ellipsis}
+.caja-filas strong{color:#fff;font-size:1.25em;white-space:nowrap}
+.caja-pie{margin-top:2.2cqw;font-size:clamp(13px,2cqw,15px);line-height:1.4;color:#A999B5}
+
+.caja-pago{background:linear-gradient(135deg,var(--f1),var(--f2));opacity:0;visibility:hidden;transform:scale(.96);transition:opacity .28s ease,transform .38s var(--suave),visibility 0s .38s}
+.caja[data-estado="pago"] .caja-pago{opacity:1;visibility:visible;transform:none;transition:opacity .28s ease,transform .38s var(--suave),visibility 0s}
+.caja-pago .caja-barra{color:#fff;font-weight:700;font-size:clamp(14px,3cqw,22px)}
+.caja-pago .caja-barra svg{width:1.5em;height:1.5em;flex:none}
+.caja-pago .caja-monto{color:#fff}
+.caja[data-estado="pago"] .caja-pago .caja-monto{animation:salto .55s cubic-bezier(.3,1.45,.5,1) .05s both}
+@keyframes salto{0%{transform:scale(.8);opacity:0}100%{transform:none;opacity:1}}
+.chapa{display:inline-block;padding:.3em .95em;border-radius:999px;background:rgba(255,255,255,.2);color:#fff;font-weight:700;margin-right:.6em}
+.caja-pago .caja-dato{color:#fff}
+.caja-lado{font-size:clamp(13px,2.7cqw,19px)}
+.caja-progreso{height:.5em;border-radius:999px;background:rgba(255,255,255,.28);margin:1em 0 .8em;overflow:hidden}
+.caja-progreso i{display:block;height:100%;width:100%;background:#fff;border-radius:999px;transform-origin:left}
+.visto-btn{width:100%;margin-top:1.1em;min-height:max(2.9em,44px);border:0;border-radius:1em;background:#fff;color:var(--f1);font:700 1.1em/1 var(--f);cursor:pointer;transition:transform .15s}
+.visto-btn:active{transform:scale(.97)}
+.caja-mandos{display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px;margin-top:22px}
+.con-voz{display:inline-flex;align-items:center;min-height:44px;gap:10px;font-size:16px;color:#E9DFF0;cursor:pointer}
+.con-voz input{width:20px;height:20px;accent-color:var(--luz,#E5A7FB)}
+.caja-colores{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;margin-top:20px;color:#E9DFF0;font-size:16px}
+.caja-colores span{margin-right:4px}
+.caja-colores button{width:44px;height:44px;border-radius:50%;border:0;padding:0;cursor:pointer;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 0 0 0 #fff;transition:box-shadow .25s,transform .2s var(--suave)}
+.caja-colores button:hover{transform:scale(1.08)}
+.caja-colores button[aria-pressed="true"]{box-shadow:0 0 0 3px var(--noche),0 0 0 5.5px #fff}
+.caja-aviso{margin-top:14px;font-size:14.5px;color:#A999B5;max-width:60ch}
+.caja-aviso span{color:#FFD9EE}
+
+@container (max-width:520px){
+  .caja-vista{padding:6cqw}
+  .caja-cuerpo{grid-template-columns:1fr;gap:4cqw;align-content:center}
+  .caja-monto{font-size:22cqw}
+  .caja-hoy{font-size:clamp(13px,3.6cqw,16px);white-space:normal}
+  .caja-filas li{font-size:clamp(13px,3.4cqw,15px)}
+  .caja-cuerpo{padding-block:3cqw}
+  .caja-normal .caja-filas li:nth-child(2),.caja-pie{display:none}
+}
+
+/* Funciones */
+.fun-rejilla{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.8fr);gap:clamp(32px,6vw,96px);margin-top:clamp(20px,3vw,40px)}
+.funcion{min-height:64vh;display:flex;flex-direction:column;justify-content:center;padding-left:26px;position:relative}
+.funcion::before{content:"";position:absolute;left:0;top:50%;width:4px;height:84px;border-radius:4px;background:linear-gradient(var(--violeta),var(--rosa));translate:0 -50%;transform:scaleY(1);transition:transform .45s var(--suave),opacity .45s}
+.funcion h3{font-size:clamp(24px,2.6vw,34px);line-height:1.14;letter-spacing:-.022em;max-width:17ch;text-wrap:balance}
+.funcion p{color:var(--tinta-suave);margin-top:14px;max-width:44ch;font-size:18px}
+.js .funcion{transition:opacity .45s}
+.js .fun-rejilla.lista .funcion:not(.activa){opacity:.34}
+.js .fun-rejilla.lista .funcion:not(.activa)::before{transform:scaleY(.2);opacity:.5}
+.fun-foto{display:none}
+.fun-pegado{position:relative}
+.fun-pegado .telefono{position:sticky;top:max(92px,calc(50vh - var(--tw)*1.015));margin-inline:auto;--tw:min(clamp(250px,25vw,310px),calc((100vh - 130px)/2.03));box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.16),0 44px 80px -30px rgba(67,16,127,.45),0 12px 26px rgba(67,16,127,.16)}
+.fun-pegado .telefono img{position:absolute;inset:calc(var(--tw)*.03);width:calc(100% - var(--tw)*.06);height:calc(100% - var(--tw)*.06);opacity:0;transform:scale(1.03);transition:opacity .5s ease,transform .7s var(--suave)}
+.fun-pegado .telefono img.activa{opacity:1;transform:none}
+
+/* Privacidad */
+.privado{background:var(--lila);border-radius:40px;padding:clamp(36px,5.5vw,84px) clamp(22px,5vw,76px);max-width:1320px;margin-inline:auto}
+.hechos{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(22px,3vw,44px);margin-top:clamp(32px,4vw,56px)}
+.hecho h3{font-size:21px;letter-spacing:-.012em;line-height:1.25}
+.hecho p{color:var(--tinta-suave);margin-top:10px}
+.hecho::before{content:"";display:block;width:36px;height:4px;border-radius:4px;background:var(--violeta);margin-bottom:18px}
+.privado-pie{display:flex;flex-wrap:wrap;gap:16px 28px;align-items:center;margin-top:clamp(30px,4vw,48px)}
+.privado-pie p{flex:1 1 320px;color:var(--tinta-suave);font-size:15.5px;max-width:62ch}
+
+/* Preguntas */
+.preguntas{display:grid;grid-template-columns:minmax(0,.7fr) minmax(0,1.3fr);gap:clamp(28px,5vw,80px);align-items:start}
+.faq details{border-bottom:1px solid var(--linea);interpolate-size:allow-keywords}
+.faq details:first-child{border-top:1px solid var(--linea)}
+.faq summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 4px;font-size:19px;font-weight:600;letter-spacing:-.01em;line-height:1.3}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"";flex:none;width:12px;height:12px;border-right:2.5px solid var(--violeta);border-bottom:2.5px solid var(--violeta);transform:rotate(45deg);translate:0 -3px;transition:transform .3s var(--suave),translate .3s}
+.faq details[open] summary::after{transform:rotate(-135deg);translate:0 3px}
+.faq details::details-content{block-size:0;overflow:hidden;opacity:0;transition:block-size .4s var(--suave),opacity .3s,content-visibility .4s allow-discrete}
+.faq details[open]::details-content{block-size:auto;opacity:1}
+.faq details p{color:var(--tinta-suave);padding:0 4px 24px;max-width:62ch}
+
+/* Cierre */
+.cierre{color:#fff;border-radius:40px;padding:clamp(48px,7vw,104px) clamp(22px,5vw,76px);max-width:1320px;margin-inline:auto;text-align:center;position:relative;overflow:hidden;
+  background:radial-gradient(80% 120% at 100% 0%,#D0409A 0%,rgba(208,64,154,0) 60%),linear-gradient(135deg,#47118A,#5B169C 45%,#A51D97)}
+.cierre h2{margin-inline:auto;max-width:16ch}
+.cierre p{margin:18px auto 0;max-width:48ch;opacity:.9;font-size:18px}
+.cierre .boton{margin-top:32px}
+.pie{padding:56px 0 64px;color:var(--tinta-suave);font-size:15px}
+.pie .ancho{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,.7fr);gap:32px 64px}
+.pie .marca-app{color:var(--tinta)}
+.pie p{margin-top:16px;max-width:64ch}
+.pie ul{list-style:none;margin:0;padding:0;display:grid;gap:0;justify-items:start;align-content:start}
+.pie ul a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;font-weight:500;color:var(--tinta)}
+.pie ul a:hover{color:var(--violeta);text-decoration:underline}
+.solo-publicada{display:none}
+.publicada .solo-publicada{display:revert}
+.publicada .solo-prueba{display:none}
+
+/* Tableta y teléfono */
+@media (max-width:1020px){
+  .cabecera nav{display:none}
+  .cabecera .boton{margin-left:auto}
+  .caja-bloque{grid-template-columns:1fr}
+  .preguntas{grid-template-columns:1fr}
+}
+@media (max-width:860px){
+  .hero{padding:108px 0 0}
+  .hero-rejilla{grid-template-columns:1fr;gap:44px}
+  .frase{max-width:13ch}
+  .hero-aparato{--tw:min(66vw,280px);height:calc(var(--tw)*1.42);margin-top:8px}
+  .aviso-chip{right:auto;left:calc(var(--tw)*-.2);top:calc(var(--tw)*-.15);padding:10px 16px 10px 10px}
+  .pasos{--g:40px;grid-template-columns:1fr;padding-left:66px}
+  .paso:not(:last-child)::before,.paso:not(:last-child)::after{left:-45px;top:44px;width:2px;height:calc(100% - 44px + var(--g))}
+  .paso .num{position:absolute;left:-66px;top:0}
+  .paso h3{margin-top:0;padding-top:8px}
+  .fun-rejilla{grid-template-columns:1fr}
+  .fun-pegado{display:none}
+  .funcion{min-height:0;padding:0;margin-top:56px}
+  .funcion::before{display:none}
+  .js .fun-rejilla.lista .funcion:not(.activa){opacity:1}
+  .fun-foto{display:block;height:330px;overflow:hidden;border-radius:32px 32px 0 0;background:var(--lila);padding:28px 0 0;margin-bottom:26px}
+  .fun-foto .telefono{--tw:232px;margin-inline:auto;box-shadow:0 24px 50px -20px rgba(67,16,127,.5)}
+  .hechos{grid-template-columns:1fr}
+  .pie .ancho{grid-template-columns:1fr}
+  .caja-bloque,.privado,.cierre{border-radius:30px}
+  .hoja{border-radius:30px 30px 0 0;margin-top:-30px}
+}
+@media (max-width:620px){
+  .caja{aspect-ratio:1/1.1}
+  .tableta{padding:8px;border-radius:26px}
+  .caja{border-radius:19px}
+  .hero-acciones .boton{flex:1 1 100%}
+  .cabecera .ancho{height:64px}
+}
+
+/* ===================== Movimiento ===================== */
+.progreso{position:fixed;left:0;top:0;height:3px;width:100%;z-index:60;transform-origin:left;transform:scaleX(var(--p,0));background:linear-gradient(90deg,var(--magenta),#FF9AD5);pointer-events:none}
+
+/* Portada: fondo que respira, ondas de sonido y teléfono que flota */
+.aurora{position:absolute;inset:-22%;pointer-events:none;filter:blur(12px);
+  background:radial-gradient(36% 40% at 78% 22%,rgba(255,120,200,.55),transparent 70%),radial-gradient(34% 40% at 16% 80%,rgba(120,70,255,.5),transparent 70%),radial-gradient(24% 28% at 52% 58%,rgba(255,170,90,.2),transparent 70%);
+  animation:aurora 16s ease-in-out infinite alternate}
+@keyframes aurora{0%{transform:translate3d(-3%,-2%,0) rotate(0deg) scale(1)}50%{transform:translate3d(3%,2%,0) rotate(7deg) scale(1.1)}100%{transform:translate3d(-1%,4%,0) rotate(-6deg) scale(1.05)}}
+.hero::before{animation:orbe 13s ease-in-out infinite alternate}
+.hero::after{animation:orbe 17s ease-in-out infinite alternate-reverse}
+@keyframes orbe{to{transform:translate(-60px,44px) scale(1.14)}}
+.olas{position:absolute;left:0;bottom:30px;width:200%;height:clamp(70px,9vw,120px);pointer-events:none;fill:none;stroke:#fff;stroke-width:2;opacity:.2;animation:ola 11s linear infinite}
+.olas.b{bottom:44px;opacity:.12;animation-duration:17s;animation-direction:reverse}
+.olas path{vector-effect:non-scaling-stroke}
+@keyframes ola{to{transform:translateX(-25%)}}
+.hero:not(.prepara) .hero-aparato .telefono{animation:flota 6s ease-in-out 1.6s infinite}
+.hero:not(.prepara) .aviso-chip{animation:flota 5s ease-in-out 2.2s infinite}
+@keyframes flota{0%,100%{translate:0 0}50%{translate:0 -11px}}
+.frase .w{display:inline-block;transition:color .22s ease,opacity .6s var(--suave),transform .75s var(--suave);transition-delay:0s,calc(var(--i,0)*60ms + .15s),calc(var(--i,0)*60ms + .15s)}
+.js .hero.prepara .frase{opacity:1;transform:none}
+.js .hero.prepara .frase .w{opacity:0;transform:translateY(.5em) rotate(3deg)}
+@media (min-width:861px){
+  .hero-rejilla>div:first-child{translate:0 calc(var(--s,0)*-56px);opacity:calc(1 - var(--s,0)*.85)}
+  .hero-aparato{translate:0 calc(var(--s,0)*80px)}
+}
+
+/* Cinta con frases que dice la app */
+.cinta{overflow:hidden;padding:clamp(34px,4vw,52px) 0 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent);mask-image:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent)}
+.cinta-pista{display:flex;gap:56px;width:max-content;animation:cinta 46s linear infinite}
+.cinta:hover .cinta-pista{animation-play-state:paused}
+.cinta-pista.b{margin-top:16px;animation-duration:58s;animation-direction:reverse;opacity:.55}
+.cinta-pista.b span{font-size:clamp(16px,1.6vw,20px)}
+.cinta-pista span{display:inline-flex;align-items:center;gap:14px;white-space:nowrap;font-weight:600;font-size:clamp(18px,2vw,25px);letter-spacing:-.015em;color:#8A6BB0}
+.cinta-pista .eq{color:var(--rosa);height:20px}
+.cinta-pista .eq i{animation:barra .9s ease-in-out infinite}
+@keyframes cinta{to{transform:translateX(calc(-50% - 28px))}}
+
+/* Aparecer al desplazarse */
+.js [data-aparece]{opacity:0;transform:translateY(32px);transition:opacity .8s var(--suave) var(--d,0s),transform .95s var(--suave) var(--d,0s)}
+.js [data-aparece="izq"]{transform:translateX(-46px)}
+.js [data-aparece="zoom"]{transform:translateY(40px) scale(.93)}
+.js [data-aparece="titulo"]{opacity:1;transform:none;transition:none}
+.js [data-aparece="titulo"] .sube{display:block;opacity:0;transform:translateY(40px);clip-path:inset(0 0 100% 0);transition:opacity .5s ease var(--d,0s),transform 1.05s var(--suave) var(--d,0s),clip-path 1.05s var(--suave) var(--d,0s)}
+.js [data-aparece].visto,.js [data-aparece="titulo"].visto .sube{opacity:1;transform:none}
+.js [data-aparece="titulo"].visto .sube{clip-path:inset(-20%)}
+.hecho::before{transition:width .9s var(--suave) .35s}
+.js .hecho[data-aparece]:not(.visto)::before{width:0}
+
+/* Pasos: los números saltan y se enciende otra billetera */
+.js .pasos.visto .num{animation:pop .55s cubic-bezier(.3,1.6,.5,1) .15s both}
+.js .pasos.visto .paso:nth-child(2) .num{animation-delay:.6s}
+.js .pasos.visto .paso:nth-child(3) .num{animation-delay:1.05s}
+@keyframes pop{0%{transform:scale(.3)}100%{transform:scale(1)}}
+.pasos.visto .ficha:nth-child(2){animation:elige .5s ease 2s forwards}
+@keyframes elige{to{background:var(--violeta);color:#fff}}
+
+/* Botones: brillo que cruza y enlaces que se subrayan */
+.boton{position:relative;overflow:hidden}
+.boton::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 34%,rgba(255,255,255,.5) 50%,transparent 66%);transform:translateX(-130%);pointer-events:none}
+.boton:hover::after{transform:translateX(130%);transition:transform .75s var(--suave)}
+.cierre .boton::after{animation:brillo 3.8s var(--suave) 1.2s infinite}
+@keyframes brillo{0%,62%{transform:translateX(-130%)}100%{transform:translateX(130%)}}
+.cabecera nav a{position:relative;padding:11px 0}
+.cabecera nav a::after{content:"";position:absolute;left:0;right:0;bottom:5px;height:2px;border-radius:2px;background:currentColor;transform:scaleX(0);transform-origin:left;transition:transform .3s var(--suave)}
+.cabecera nav a:hover::after{transform:scaleX(1)}
+
+/* Modo caja: onda al llegar el pago y botón que late */
+.caja-pago{isolation:isolate}
+.caja-pago::before{content:"";position:absolute;left:30%;top:48%;width:44cqw;height:44cqw;border-radius:50%;background:rgba(255,255,255,.3);transform:translate(-50%,-50%) scale(0);z-index:-1;pointer-events:none}
+.caja[data-estado="pago"] .caja-pago::before{animation:onda-pago 1.2s var(--suave) both}
+@keyframes onda-pago{0%{transform:translate(-50%,-50%) scale(0);opacity:.7}100%{transform:translate(-50%,-50%) scale(3.4);opacity:0}}
+.boton.luz.late{animation:late 2.2s ease-out infinite}
+@keyframes late{0%{box-shadow:0 0 0 0 rgba(229,167,251,.6)}70%,100%{box-shadow:0 0 0 20px rgba(229,167,251,0)}}
+
+/* Funciones: la pantalla entra con un acercamiento y un riel marca por dónde vas */
+.fun-pegado .pantalla{position:absolute;inset:calc(var(--tw)*.03);border-radius:calc(var(--tw)*.118);overflow:hidden;background:#F6EEFB}
+.fun-pegado .pantalla img{position:absolute;inset:0;width:100%;height:100%;border-radius:0;opacity:1;transform:translateY(103%);transition:transform .75s cubic-bezier(.65,0,.2,1)}
+.fun-pegado .pantalla img.antes{transform:translateY(-103%)}
+.fun-pegado .pantalla img.activa{transform:none}
+.fun-puntos{position:absolute;right:-34px;top:50%;translate:0 -50%;display:grid;gap:10px;justify-items:center}
+.fun-puntos i{width:8px;height:8px;border-radius:8px;background:var(--linea);transition:height .4s var(--suave),background-color .4s}
+.fun-puntos i.activa{height:30px;background:linear-gradient(var(--violeta),var(--rosa))}
+@media (min-width:861px){
+  .js .fun-rejilla.lista .funcion>h3,.js .fun-rejilla.lista .funcion>p{transition:transform .55s var(--suave)}
+  .js .fun-rejilla.lista .funcion:not(.activa)>h3,.js .fun-rejilla.lista .funcion:not(.activa)>p{transform:translateX(-12px)}
+}
+
+/* Cierre: el fondo se mueve y salen ondas, como una voz */
+.cierre{background-size:170% 170%,170% 170%;animation:fondo 12s ease-in-out infinite alternate}
+@keyframes fondo{to{background-position:100% 70%,60% 100%}}
+.cierre .ondas{left:50%;top:44%;--tw:clamp(180px,24vw,300px)}
+.cierre .ondas i{animation:onda 3.4s ease-out infinite;border-color:rgba(255,255,255,.34)}
+.cierre .ondas i:nth-child(2){animation-delay:.6s}.cierre .ondas i:nth-child(3){animation-delay:1.2s}
+.cierre h2,.cierre p,.cierre .boton{position:relative;z-index:1}
+
+/* Tabletas en horizontal y portátiles pequeños: el aviso flota sobre la esquina del teléfono, sin tapar el titular */
+@media (min-width:861px) and (max-width:1100px){
+  .aviso-chip{right:auto;left:calc(var(--tw)*-.1);top:calc(var(--tw)*-.17)}
+}
+/* Tabletas en vertical: cada función con su pantalla al lado del texto */
+@media (min-width:621px) and (max-width:860px){
+  .funcion{display:grid;grid-template-columns:260px minmax(0,1fr);column-gap:32px;align-items:center;margin-top:40px}
+  .fun-foto{grid-row:1/3;margin-bottom:0}
+  .funcion>h3{align-self:end}
+  .funcion>p{align-self:start}
+}
+/* Teléfonos en horizontal: texto y teléfono lado a lado, con letra más contenida */
+@media (min-width:560px) and (max-width:860px) and (max-height:520px){
+  .hero{padding:88px 0 64px}
+  .hero-rejilla{grid-template-columns:minmax(0,1.35fr) minmax(0,.65fr);gap:24px;align-items:start}
+  .frase{font-size:clamp(26px,4.6vw,38px);max-width:none}
+  .hero-aparato{--tw:min(26vw,210px);height:auto;margin-top:18px}
+  .aviso-chip{left:calc(var(--tw)*.12);top:calc(var(--tw)*-.22)}
+  .hero-acciones .boton{flex:0 1 auto}
+}
+/* Monitores grandes: todo crece para no quedar perdido en el centro */
+@media (min-width:1800px){
+  :root{--ancho:1380px}
+  body{font-size:19px}
+  .hero{padding:168px 0 170px}
+  .hero h1{font-size:25px}
+  .frase{font-size:90px}
+  .hero-aparato{--tw:350px}
+  .aviso-chip{right:auto;left:calc(var(--tw)*-.14);top:calc(var(--tw)*-.15)}
+  .entrada{font-size:22px}
+  .paso h3{font-size:25px}
+  .caja-bloque,.privado,.cierre{max-width:1560px}
+  .fun-pegado .telefono{--tw:min(340px,calc((100vh - 130px)/2.03))}
+  .funcion p{font-size:20px}
+  .faq summary{font-size:21px}
+}
+@media (min-width:2400px){
+  :root{--ancho:1560px}
+  body{font-size:21px}
+  .frase{font-size:104px}
+  .hero-aparato{--tw:390px}
+  .caja-bloque,.privado,.cierre{max-width:1760px}
+}
+
+/* Cinta en modo carrusel: una frase a la vez, que se difumina y deja paso a la siguiente */
+.cinta.pasa{-webkit-mask-image:none;mask-image:none}
+.cinta.pasa .cinta-pista{display:grid;width:auto;gap:0;justify-items:center;animation:none}
+.cinta.pasa .cinta-pista.b,.cinta.pasa .cinta-pista span.copia{display:none}
+.cinta.pasa .cinta-pista span{grid-area:1/1;white-space:normal;text-align:center;padding-inline:var(--borde);opacity:0;transition:opacity .7s ease}
+.cinta.pasa .cinta-pista span.activa{opacity:1}
+
+/* Quien pide menos movimiento en su equipo no ve desplazamientos, zooms ni bucles,
+   pero sí los fundidos, los difuminados y los cambios de color. */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*::before,*::after{animation:none!important;transition-property:opacity,color,background-color,border-color,filter,box-shadow,visibility!important}
+  .hero-rejilla>div:first-child,.hero-aparato{translate:none!important;opacity:1!important}
+  /* Sin deslizamiento: la pantalla nueva aparece con un fundido. */
+  .fun-pegado .pantalla img{transform:none!important;opacity:0;transition:opacity .5s ease}
+  .fun-pegado .pantalla img.activa{opacity:1}
+}
+</style>
+</head>
+<body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
+<div class="progreso" id="progreso" aria-hidden="true"></div>
+
+<header class="cabecera" id="cabecera">
+  <div class="ancho">
+    <a class="marca-app" href="#inicio"><img src="assets/favicon.png" width="36" height="36" alt="">AviPay</a>
+    <nav aria-label="Secciones">
+      <a href="#como">Cómo funciona</a>
+      <a href="#caja-seccion">Modo caja</a>
+      <a href="#funciones">Funciones</a>
+      <a href="#privacidad">Privacidad</a>
+      <a href="#preguntas">Preguntas</a>
+    </nav>
+    <a class="boton chico js-cta" href="mailto:acsoles21@gmail.com?subject=Quiero%20probar%20AviPay&amp;body=Hola%2C%20quiero%20probar%20AviPay.%20Mi%20correo%20de%20Google%20Play%20es%3A%20">Pedir acceso</a>
+  </div>
+</header>
+
+<main id="contenido">
+
+<section class="hero prepara" id="inicio">
+  <div class="aurora" aria-hidden="true"></div>
+  <svg class="olas" aria-hidden="true" viewBox="0 0 2400 120" preserveAspectRatio="none"><path d="M0 60 Q150 0 300 60 T600 60 T900 60 T1200 60 T1500 60 T1800 60 T2100 60 T2400 60"/></svg>
+  <svg class="olas b" aria-hidden="true" viewBox="0 0 2400 120" preserveAspectRatio="none"><path d="M0 60 Q75 20 150 60 T300 60 T450 60 T600 60 T750 60 T900 60 T1050 60 T1200 60 T1350 60 T1500 60 T1650 60 T1800 60 T1950 60 T2100 60 T2250 60 T2400 60"/></svg>
+  <div class="ancho hero-rejilla">
+    <div>
+      <h1>AviPay dice en voz alta cada pago que recibes:</h1>
+      <p class="frase" id="frase">«Anderson te ha yapeado quince soles con cincuenta céntimos»</p>
+      <div class="hero-acciones">
+        <button class="boton claro escuchar" id="escuchar" type="button">
+          <i class="tri" aria-hidden="true"></i>
+          <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span id="escucharTexto">Escuchar el aviso</span>
+        </button>
+        <a class="boton contorno js-cta" href="mailto:acsoles21@gmail.com?subject=Quiero%20probar%20AviPay&amp;body=Hola%2C%20quiero%20probar%20AviPay.%20Mi%20correo%20de%20Google%20Play%20es%3A%20">Pedir acceso a la prueba</a>
+      </div>
+      <p class="hero-nota">
+        <span class="solo-prueba">AviPay está en prueba cerrada en Google Play: escríbeme y te envío el acceso. </span>Funciona con la pantalla apagada y los datos de tus pagos se quedan en tu teléfono.
+      </p>
+      <p class="voz-estado" id="vozEstado" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="hero-aparato" id="aparato">
+      <div class="ondas" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="telefono">
+        <img src="assets/inicio.webp" width="640" height="1280" fetchpriority="high" alt="Pantalla de inicio de AviPay: recibido hoy S/ 162.95 en 5 pagos y el último pago, de Anderson, por S/ 15.50.">
+      </div>
+      <div class="aviso-chip" aria-hidden="true">
+        <i class="punto"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></i>
+        <div><b>Pago recibido</b><span>S/ 15.50</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<div class="hoja">
+
+<div class="cinta" aria-hidden="true"><div class="cinta-pista"><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Lucía te ha yapeado veinticinco soles»</span><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Has recibido un Yape de ocho soles»</span><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Rosa te ha plineado cuarenta y dos soles con cincuenta céntimos»</span><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Carlos te envió doce soles por Mercado Pago»</span><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Milagros te ha yapeado sesenta soles»</span><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Te han enviado quince soles»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Lucía te ha yapeado veinticinco soles»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Has recibido un Yape de ocho soles»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Rosa te ha plineado cuarenta y dos soles con cincuenta céntimos»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Carlos te envió doce soles por Mercado Pago»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Milagros te ha yapeado sesenta soles»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Te han enviado quince soles»</span></div><div class="cinta-pista b"><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Carlos te envió doce soles por Mercado Pago»</span><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Te han enviado quince soles»</span><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Has recibido un Yape de ocho soles»</span><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Milagros te ha yapeado sesenta soles»</span><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Lucía te ha yapeado veinticinco soles»</span><span><i class="eq"><i></i><i></i><i></i><i></i></i>«Rosa te ha plineado cuarenta y dos soles con cincuenta céntimos»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Carlos te envió doce soles por Mercado Pago»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Te han enviado quince soles»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Has recibido un Yape de ocho soles»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Milagros te ha yapeado sesenta soles»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Lucía te ha yapeado veinticinco soles»</span><span class="copia"><i class="eq"><i></i><i></i><i></i><i></i></i>«Rosa te ha plineado cuarenta y dos soles con cincuenta céntimos»</span></div></div>
+
+<section class="tramo" id="como">
+  <div class="ancho">
+    <h2>Lo instalas una vez y sigues atendiendo</h2>
+    <p class="entrada">Mientras despachas, cobras o cocinas, el teléfono te cuenta quién pagó y cuánto. No hace falta desbloquearlo ni acercarse a mirar.</p>
+    <ol class="pasos" data-ver>
+      <li class="paso">
+        <span class="num" aria-hidden="true">1</span>
+        <div class="mini fila" aria-hidden="true">Acceso a notificaciones <i class="interruptor"></i></div>
+        <h3>Dale acceso a las notificaciones</h3>
+        <p>Es el permiso que le deja ver el aviso de pago de tu billetera. La app te lleva al ajuste correcto.</p>
+      </li>
+      <li class="paso">
+        <span class="num" aria-hidden="true">2</span>
+        <div class="mini" aria-hidden="true"><span class="ficha activa">Yape</span><span class="ficha">Plin</span><span class="ficha">Mercado Pago</span></div>
+        <h3>Elige tus billeteras</h3>
+        <p>Yape viene activada. Las demás las enciendes tú desde Ajustes, solo si las usas.</p>
+      </li>
+      <li class="paso">
+        <span class="num" aria-hidden="true">3</span>
+        <div class="mini fila" aria-hidden="true"><span class="eq"><i></i><i></i><i></i><i></i></span>«…quince soles con cincuenta céntimos»</div>
+        <h3>Escucha cada pago</h3>
+        <p>Cuando llega un pago, AviPay dice el nombre y el monto, también con la pantalla apagada.</p>
+      </li>
+    </ol>
+  </div>
+</section>
+
+<section id="caja-seccion" class="ancho" style="padding-inline:clamp(10px,2.4vw,48px)">
+  <div class="caja-bloque">
+    <div>
+      <h2>Modo caja: el pago se ve desde el otro lado del mostrador</h2>
+      <p class="entrada">Apoya el teléfono o la tableta junto a la caja. Cada pago llena la pantalla con el color que elegiste para la app, el monto y el nombre, y luego vuelve sola a la vista normal.</p>
+      <ul class="lista-caja">
+        <li>La pantalla se queda encendida mientras lo usas.</li>
+        <li>Lleva la cuenta de lo recibido en el día.</li>
+        <li>Se acomoda en vertical, horizontal, tabletas y plegables.</li>
+      </ul>
+    </div>
+    <div>
+      <div class="tableta">
+        <div class="caja" id="caja" data-estado="normal">
+          <div class="caja-vista caja-normal">
+            <div class="caja-barra"><span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>Escuchando pagos<span class="sello">Demostración</span></div>
+            <div class="caja-cuerpo">
+              <div>
+                <div class="caja-rotulo">Último pago</div>
+                <div class="caja-monto"><small>S/</small><span id="cjMonto">15.50</span></div>
+                <div class="caja-nombre" id="cjNombre">Anderson Baz***</div>
+                <div class="caja-dato" id="cjDato">Yape · hace 2 min</div>
+              </div>
+              <div>
+                <div class="caja-hoy"><span id="cjCuenta">Hoy · 5 pagos</span><strong id="cjTotal">S/ 162.95</strong></div>
+                <ul class="caja-filas" id="cjFilas"></ul>
+                <div class="caja-pie">Si un pago no aparece aquí, todavía no llegó.</div>
+              </div>
+            </div>
+          </div>
+          <div class="caja-vista caja-pago" id="cjPago" aria-hidden="true">
+            <div class="caja-barra"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#fff"/><path d="M6.8 12.4l3.4 3.4 7-7.2" fill="none" stroke="#0A7D57" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>Pago recibido</div>
+            <div class="caja-cuerpo">
+              <div>
+                <div class="caja-monto"><small>S/</small><span id="pgMonto">25.00</span></div>
+                <div class="caja-nombre" id="pgNombre">Lucía Paredes</div>
+                <div class="caja-dato"><span class="chapa" id="pgApp">Yape</span>ahora mismo</div>
+              </div>
+              <div class="caja-lado">
+                <div id="pgHoy">Hoy llevas S/ 187.95 en 6 pagos</div>
+                <div class="caja-progreso"><i id="pgBarra"></i></div>
+                <div id="pgCuenta">Vuelve a la vista normal en 8 s, o pulsa Visto.</div>
+                <button class="visto-btn" id="pgVisto" type="button" tabindex="-1">Visto</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="caja-colores" id="cajaColores" role="group" aria-label="Color de la app">
+        <span>Prueba con otro color:</span>
+        <button type="button" aria-pressed="true" aria-label="Morado" style="--a:#5B169C;--b:#D0409A" data-f1="#5B169C" data-f2="#A51D97" data-luz="#E5A7FB"></button>
+        <button type="button" aria-pressed="false" aria-label="Océano" style="--a:#1B3FA8;--b:#21A8D4" data-f1="#1B3FA8" data-f2="#2468D8" data-luz="#A7C8FB"></button>
+        <button type="button" aria-pressed="false" aria-label="Esmeralda" style="--a:#075E54;--b:#36B783" data-f1="#075E54" data-f2="#0C8A6E" data-luz="#A7FBE4"></button>
+        <button type="button" aria-pressed="false" aria-label="Atardecer" style="--a:#B3261E;--b:#F0983A" data-f1="#B3261E" data-f2="#E2512B" data-luz="#FBC0A7"></button>
+        <button type="button" aria-pressed="false" aria-label="Rosa" style="--a:#A31757;--b:#F07A9C" data-f1="#A31757" data-f2="#D63477" data-luz="#FBA7C9"></button>
+        <button type="button" aria-pressed="false" aria-label="Grafito" style="--a:#1F2433;--b:#5A668C" data-f1="#353D58" data-f2="#5A668C" data-luz="#BCC4E6"></button>
+      </div>
+      <div class="caja-mandos">
+        <button class="boton luz late" id="simular" type="button">Simular un pago</button>
+        <label class="con-voz"><input type="checkbox" id="conVoz" checked> Decirlo en voz alta</label>
+      </div>
+      <p class="caja-aviso">Demostración con nombres y montos de ejemplo. En la app, el modo caja solo muestra pagos reales. <span id="cajaVoz" role="status" aria-live="polite"></span></p>
+      <p class="oculto" id="cajaLector" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</section>
+
+<section class="tramo" id="funciones">
+  <div class="ancho">
+    <h2>Y cuando cierras, las cuentas ya están hechas</h2>
+    <p class="entrada">Cada pago anunciado queda guardado en tu teléfono, listo para revisar, buscar y sumar. Y todo está pensado para entenderse a la primera: letra grande, botones claros y guías con dibujos.</p>
+    <div class="fun-rejilla" id="funRejilla">
+      <div>
+        <article class="funcion activa">
+          <div class="fun-foto"><div class="telefono"><img src="assets/resumen.webp" width="640" height="1280" loading="lazy" alt="Pestaña Resumen con el total de hoy y el detalle por aplicación."></div></div>
+          <h3>Cuánto entró, sin sumar a mano</h3>
+          <p>El Resumen muestra el total de hoy, de los últimos 7 días, del mes o de siempre, separado por aplicación y por persona.</p>
+        </article>
+        <article class="funcion">
+          <div class="fun-foto"><div class="telefono"><img src="assets/historial.webp" width="640" height="1280" loading="lazy" alt="Lista de movimientos con buscador y filtro por billetera."></div></div>
+          <h3>Encuentra cualquier pago en segundos</h3>
+          <p>Busca por nombre o por monto, filtra por billetera y guarda una copia del historial cuando quieras.</p>
+        </article>
+        <article class="funcion">
+          <div class="fun-foto"><div class="telefono"><img src="assets/aviso.webp" width="640" height="1280" loading="lazy" alt="Pantalla Avisos con la opción «Qué dice el aviso» y la vista previa de la frase."></div></div>
+          <h3>Tú decides qué dice el aviso</h3>
+          <p>El nombre y el monto, o solo el monto. Con o sin céntimos, repetido si hay ruido, con campanita o con una vibración. También eliges la voz, su velocidad y si suena con el volumen de la música o con uno propio.</p>
+        </article>
+        <article class="funcion">
+          <div class="fun-foto"><div class="telefono"><img src="assets/oculto.webp" width="640" height="1280" loading="lazy" alt="Pantalla de inicio con los montos ocultos: se lee S/ y unos puntos."></div></div>
+          <h3>Oculta los montos con un toque</h3>
+          <p>Si un cliente puede ver tu pantalla, toca el ojo: Inicio y Resumen pasan a mostrar «S/ •••». La voz sigue diciendo cada pago.</p>
+        </article>
+        <article class="funcion">
+          <div class="fun-foto"><div class="telefono"><img src="assets/letra.webp" width="640" height="1280" loading="lazy" alt="Pantalla de inicio con la letra del teléfono ampliada: el monto pasa debajo del nombre."></div></div>
+          <h3>Letra grande que no se corta</h3>
+          <p>La app sigue el tamaño de letra de tu teléfono, incluso al máximo: los nombres se leen completos y el monto pasa a la línea de abajo. Además tiene cuatro tamaños propios.</p>
+        </article>
+        <article class="funcion">
+          <div class="fun-foto"><div class="telefono"><img src="assets/guia.webp" width="640" height="1310" loading="lazy" alt="Guía de la app con dos pasos numerados y un dibujo de lo que hay que tocar en los ajustes del teléfono."></div></div>
+          <h3>Te muestra qué tocar, con dibujos</h3>
+          <p>Para dar el permiso o evitar que el teléfono cierre la app, AviPay enseña los pasos uno por uno, con un dibujo de cada ajuste y según la marca de tu teléfono.</p>
+        </article>
+        <article class="funcion">
+          <div class="fun-foto"><div class="telefono"><img src="assets/colores.webp" width="640" height="1280" loading="lazy" alt="Ajustes de apariencia: modo claro u oscuro, seis colores y cuatro tamaños de letra."></div></div>
+          <h3>Con tus colores, de día y de noche</h3>
+          <p>Seis colores, modo claro u oscuro, o el que use tu teléfono. El color que elijas también pinta el aviso del modo caja.</p>
+        </article>
+      </div>
+      <div class="fun-pegado" aria-hidden="true">
+        <div class="telefono" id="funTelefono">
+          <div class="pantalla">
+          <img class="activa" src="assets/resumen.webp" width="640" height="1280" alt="">
+          <img src="assets/historial.webp" width="640" height="1280" alt="">
+          <img src="assets/aviso.webp" width="640" height="1280" alt="">
+          <img src="assets/oculto.webp" width="640" height="1280" alt="">
+          <img src="assets/letra.webp" width="640" height="1280" alt="">
+          <img src="assets/guia.webp" width="640" height="1310" alt="">
+          <img src="assets/colores.webp" width="640" height="1280" alt="">
+          </div>
+          <div class="fun-puntos" id="funPuntos"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="privacidad" style="padding-inline:clamp(10px,2.4vw,48px)">
+  <div class="privado">
+    <h2>Tus pagos se quedan en tu teléfono</h2>
+    <p class="entrada">AviPay no tiene servidores propios. Lo que lee, lo usa para avisarte y lo guarda en el almacenamiento privado de la app.</p>
+    <div class="hechos">
+      <div class="hecho">
+        <h3>Solo lee avisos de pago</h3>
+        <p>De las billeteras que actives toma el nombre de quien paga y el monto. Cualquier otra notificación se descarta al instante, sin guardarla.</p>
+      </div>
+      <div class="hecho">
+        <h3>Tú decides si algo sale</h3>
+        <p>El historial solo deja el teléfono si eliges guardar una copia. Puedes borrarlo completo desde Ajustes cuando quieras.</p>
+      </div>
+      <div class="hecho">
+        <h3>Lo que sí usa internet</h3>
+        <p>La versión gratuita muestra un banner de Google AdMob, que no recibe nombres ni montos. Y si eliges una voz «Con internet», el texto del aviso pasa por el servicio de voz de tu teléfono.</p>
+      </div>
+    </div>
+    <div class="privado-pie">
+      <a class="boton marca" href="https://github.com/RyLayn/avipay-privacidad" target="_blank" rel="noopener">Leer la política de privacidad</a>
+      <p>Los avisos se basan en las notificaciones del teléfono. No sustituyen revisar el pago en la app de tu billetera o de tu banco.</p>
+    </div>
+  </div>
+</section>
+
+<section class="tramo" id="preguntas">
+  <div class="ancho preguntas">
+    <div>
+      <h2>Preguntas frecuentes</h2>
+      <p class="entrada">¿Falta la tuya? Escribe a <a href="mailto:acsoles21@gmail.com">acsoles21@gmail.com</a>.</p>
+    </div>
+    <div class="faq">
+      <details>
+        <summary>¿Con qué billeteras funciona?</summary>
+        <p>Yape viene activada y es con la que más se ha probado. Desde Ajustes puedes encender también Plin, Bim, Sip, Prexpe, Mercado Pago, Izipay, izipayYA y Ligo. Si el aviso de alguna no se reconoce, queda anotado en el diagnóstico de la app para poder corregirlo.</p>
+      </details>
+      <details>
+        <summary>¿Avisa con la pantalla apagada?</summary>
+        <p>Sí. En algunos teléfonos, como ciertos Honor, Huawei y Xiaomi, hay que permitirle trabajar en segundo plano para que el sistema no la detenga. La app te muestra los pasos, con dibujos, según la marca de tu teléfono.</p>
+      </details>
+      <details>
+        <summary>¿Y si bajo el volumen de la música?</summary>
+        <p>De fábrica el aviso usa el volumen multimedia, así que bajaría con ella. En Ajustes &gt; Sonido puedes darle un volumen propio: usa el de alarma del teléfono y se sigue oyendo aunque bajes la música. Si el volumen queda en cero, la app te lo avisa en la pantalla de inicio.</p>
+      </details>
+      <details>
+        <summary>¿Necesita internet?</summary>
+        <p>El teléfono necesita conexión para recibir la notificación de la billetera; sin ella no hay nada que anunciar. La voz automática y las voces «En el teléfono» funcionan sin internet.</p>
+      </details>
+      <details>
+        <summary>¿Puedo entregar el producto solo con el aviso?</summary>
+        <p>AviPay repite lo que dice la notificación de tu billetera. Para montos importantes, confirma el pago en la app de la billetera o del banco antes de entregar.</p>
+      </details>
+      <details>
+        <summary>¿Cuánto cuesta?</summary>
+        <p>Es gratis y muestra un banner de publicidad.</p>
+      </details>
+      <details>
+        <summary>¿AviPay es de Yape o de algún banco?</summary>
+        <p>No. Es una app independiente hecha por RyLayn. No está afiliada a ninguna billetera ni banco, y no pide tu clave, tu tarjeta ni acceso a tu cuenta.</p>
+      </details>
+      <details>
+        <summary>¿En qué teléfonos funciona?</summary>
+        <p>En teléfonos y tabletas con Android 8.0 o más reciente, incluidos los plegables.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section style="padding-inline:clamp(10px,2.4vw,48px)">
+  <div class="cierre">
+    <div class="ondas" aria-hidden="true"><i></i><i></i><i></i></div>
+    <h2>Atiende tranquilo. AviPay te avisa.</h2>
+    <p class="solo-prueba">La app está en prueba cerrada en Google Play. Escríbeme con tu correo de Google Play y te envío el acceso.</p>
+    <p class="solo-publicada">Disponible gratis en Google Play para Android 8.0 o más reciente.</p>
+    <a class="boton claro js-cta" href="mailto:acsoles21@gmail.com?subject=Quiero%20probar%20AviPay&amp;body=Hola%2C%20quiero%20probar%20AviPay.%20Mi%20correo%20de%20Google%20Play%20es%3A%20">Pedir acceso a la prueba</a>
+  </div>
+</section>
+
+</div>
+</main>
+
+<footer class="pie">
+  <div class="ancho">
+    <div>
+      <a class="marca-app" href="#inicio"><img src="assets/favicon.png" width="36" height="36" alt="">AviPay</a>
+      <p>AviPay es una app independiente. No está afiliada a Yape, Plin ni a ninguna otra billetera o banco; esos nombres pertenecen a sus dueños. Los avisos se basan en las notificaciones del teléfono y no sustituyen la verificación del pago en tu app bancaria.</p>
+      <p>© 2026 · Hecho por <a href="https://github.com/RyLayn" target="_blank" rel="noopener">RyLayn</a></p>
+    </div>
+    <ul>
+      <li><a href="https://github.com/RyLayn/avipay-privacidad" target="_blank" rel="noopener">Política de privacidad</a></li>
+      <li><a href="https://forms.gle/dpaWkWZ1JJeFxwUt9" target="_blank" rel="noopener">Cuéntanos algo</a></li>
+      <li><a href="mailto:acsoles21@gmail.com">acsoles21@gmail.com</a></li>
+    </ul>
+  </div>
+</footer>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ───────────────────────────────────────────────────────────────
+     ÚNICO AJUSTE: cuando AviPay esté publicada para todos en Google
+     Play (producción), cambia false por true. Los botones pasarán de
+     «Pedir acceso a la prueba» a «Descargar en Google Play».
+     ─────────────────────────────────────────────────────────────── */
+  var PUBLICADA = false;
+  var TIENDA = 'https://play.google.com/store/apps/details?id=com.rylayn.avipay';
+
+  var doc = document, raiz = doc.documentElement;
+  var calma = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function $(id) { return doc.getElementById(id); }
+
+  if (PUBLICADA) {
+    raiz.classList.add('publicada');
+    doc.querySelectorAll('.js-cta').forEach(function (a) {
+      a.href = TIENDA; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = a.classList.contains('chico') ? 'Descargar' : 'Descargar en Google Play';
+    });
+  }
+
+  /* Cabecera */
+  var cabecera = $('cabecera');
+  var barra = $('progreso'), portada = $('inicio'), pendiente = false;
+  function alDesplazar() {
+    pendiente = false;
+    var y = window.scrollY, total = raiz.scrollHeight - window.innerHeight;
+    cabecera.classList.toggle('bajada', y > 24);
+    barra.style.setProperty('--p', total > 0 ? Math.min(1, y / total).toFixed(4) : 0);
+    // La portada se aleja con profundidad: el texto sube y se apaga, el teléfono baja más despacio.
+    if (!calma) portada.style.setProperty('--s', Math.min(1, y / Math.max(1, portada.offsetHeight)).toFixed(3));
+  }
+  window.addEventListener('scroll', function () { if (!pendiente) { pendiente = true; requestAnimationFrame(alDesplazar); } }, { passive: true });
+  window.addEventListener('resize', alDesplazar); alDesplazar();
+
+  /* ── Voz del navegador ── */
+  var synth = ('speechSynthesis' in window && 'SpeechSynthesisUtterance' in window) ? window.speechSynthesis : null;
+  var ORDEN = ['es-pe', 'es-us', 'es-419', 'es-mx', 'es-co', 'es-cl', 'es-ar', 'es-es'];
+  var turnoVoz = 0, limpieza = null, vivo = null;
+  if (synth) { try { synth.getVoices(); } catch (e) {} }
+
+  function vozEnEspanol() {
+    var todas = [];
+    try { todas = synth.getVoices() || []; } catch (e) {}
+    var es = todas.filter(function (v) { return /^es([-_]|$)/i.test(v.lang || ''); });
+    function puesto(v) { var i = ORDEN.indexOf(String(v.lang).replace('_', '-').toLowerCase()); return i < 0 ? ORDEN.length : i; }
+    es.sort(function (a, b) { return puesto(a) - puesto(b); });
+    return { voz: es[0] || null, cargadas: todas.length > 0 };
+  }
+
+  var MOTIVOS = {
+    sin: 'Este navegador no puede reproducir voz. En la app, el aviso suena con la voz de tu teléfono.',
+    idioma: 'Este navegador no tiene una voz en español. En la app, el aviso suena con la voz de tu teléfono.',
+    mudo: 'La voz no respondió en este navegador. En la app, el aviso suena con la voz de tu teléfono.'
+  };
+  function motivoVisible(m) {
+    if (m === 'interrupted' || m === 'canceled') return '';
+    if (m === 'language-unavailable' || m === 'voice-unavailable') return MOTIVOS.idioma;
+    return MOTIVOS[m] || MOTIVOS.mudo;
+  }
+
+  /* h: { inicio(), palabra(indiceDeCaracter), fin(ok, motivo), limpiar() } */
+  function decir(texto, h) {
+    h = h || {};
+    if (limpieza) { var l = limpieza; limpieza = null; l(); }
+    var id = ++turnoVoz;
+    if (!synth) { if (h.fin) h.fin(false, 'sin'); return; }
+    var v = vozEnEspanol();
+    if (v.cargadas && !v.voz) { if (h.fin) h.fin(false, 'idioma'); return; }
+    var empezo = false, cerro = false;
+    function cerrar(ok, motivo) {
+      if (cerro || id !== turnoVoz) return;
+      cerro = true; limpieza = null;
+      if (h.fin) h.fin(ok, motivo);
+    }
+    try {
+      synth.cancel();
+      var u = new SpeechSynthesisUtterance(texto);
+      u.lang = v.voz ? String(v.voz.lang).replace('_', '-') : 'es-US';
+      if (v.voz) u.voice = v.voz;
+      u.rate = 1; u.pitch = 1; u.volume = 1;
+      u.onstart = function () { if (id !== turnoVoz) return; empezo = true; if (h.inicio) h.inicio(); };
+      u.onboundary = function (e) { if (id !== turnoVoz || (e.name && e.name !== 'word')) return; if (h.palabra) h.palabra(e.charIndex); };
+      u.onend = function () { cerrar(true); };
+      u.onerror = function (e) { cerrar(false, (e && e.error) || 'mudo'); };
+      limpieza = h.limpiar || null;
+      vivo = u;                       // evita que el navegador lo descarte a mitad de frase
+      synth.speak(u);
+      setTimeout(function () {
+        if (!empezo && !cerro && id === turnoVoz) { try { synth.cancel(); } catch (e) {} cerrar(false, 'mudo'); }
+      }, 3500);
+    } catch (e) { cerrar(false, 'mudo'); }
+  }
+
+  /* ── Portada: la frase se ilumina palabra por palabra ── */
+  var hero = $('inicio'), frase = $('frase'), boton = $('escuchar'), estado = $('vozEstado');
+  var completo = frase.textContent.trim();
+  var hablado = completo.replace(/[«»]/g, '');
+  var trozos = completo.split(/\s+/), cursor = 0;
+  frase.textContent = '';
+  var palabras = trozos.map(function (t, i) {
+    var s = doc.createElement('span'); s.className = 'w'; s.textContent = t; s.style.setProperty('--i', i); frase.appendChild(s);
+    if (i < trozos.length - 1) frase.appendChild(doc.createTextNode(' '));
+    var limpia = t.replace(/[«»]/g, ''), ini = hablado.indexOf(limpia, cursor); cursor = ini + limpia.length;
+    return { el: s, ini: ini, largo: limpia.length };
+  });
+  var relojes = [], sonando = false;
+  function soltar() { relojes.forEach(clearTimeout); relojes = []; }
+  function encender(n) { palabras.forEach(function (p, i) { p.el.classList.toggle('dicha', i <= n); }); }
+  function recorrer(alFinal) {
+    soltar(); var t = 0;
+    palabras.forEach(function (p, i) {
+      relojes.push(setTimeout(function () { encender(i); }, t));
+      t += 95 + p.largo * 58;
+    });
+    if (alFinal) relojes.push(setTimeout(alFinal, t + 300));
+  }
+  function terminar() {
+    soltar(); sonando = false; encender(palabras.length);
+    hero.classList.remove('hablando'); boton.classList.remove('sonando');
+    $('escucharTexto').textContent = 'Escuchar el aviso';
+  }
+  function empezar() {
+    frase.classList.add('karaoke'); encender(-1);
+    hero.classList.add('hablando');
+  }
+
+  boton.addEventListener('click', function () {
+    if (sonando) { turnoVoz++; limpieza = null; try { synth && synth.cancel(); } catch (e) {} terminar(); return; }
+    estado.textContent = ''; soltar(); empezar();
+    sonando = true; boton.classList.add('sonando'); $('escucharTexto').textContent = 'Detener';
+    var porLimites = false;
+    decir(hablado, {
+      limpiar: terminar,
+      inicio: function () { recorrer(null); },
+      palabra: function (ci) {
+        if (!porLimites) { porLimites = true; soltar(); }
+        var n = 0; palabras.forEach(function (p, i) { if (p.ini <= ci) n = i; });
+        encender(n);
+      },
+      fin: function (ok, motivo) {
+        if (ok) { terminar(); return; }
+        var texto = motivoVisible(motivo);
+        if (!texto) { terminar(); return; }
+        estado.textContent = texto;
+        boton.classList.remove('sonando'); $('escucharTexto').textContent = 'Escuchar el aviso'; sonando = false;
+        recorrer(terminar);     // al menos se ve cómo lo diría
+      }
+    });
+  });
+
+  // Con movimiento reducido la secuencia es la misma, pero solo con fundidos (lo decide el CSS).
+  requestAnimationFrame(function () { requestAnimationFrame(function () { hero.classList.remove('prepara'); }); });
+  setTimeout(function () { if (!sonando) { empezar(); recorrer(function () { if (!sonando) terminar(); }); } }, 1700);
+
+  /* ── Cinta de frases: si el equipo pide menos movimiento, pasa a ser un carrusel de una frase a la vez ── */
+  var cinta = doc.querySelector('.cinta');
+  if (cinta && calma) {
+    cinta.classList.add('pasa');
+    var frasesCinta = cinta.querySelectorAll('.cinta-pista:not(.b) span:not(.copia)'), vuelta = 0;
+    frasesCinta[0].classList.add('activa');
+    setInterval(function () {
+      frasesCinta[vuelta].classList.remove('activa');
+      vuelta = (vuelta + 1) % frasesCinta.length;
+      frasesCinta[vuelta].classList.add('activa');
+    }, 3200);
+  }
+
+  /* ── Elementos que se activan al verse ── */
+  var porVer = doc.querySelectorAll('[data-ver]');
+  if ('IntersectionObserver' in window) {
+    var ojo = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('visto'); ojo.unobserve(e.target); } });
+    }, { threshold: 0.25 });
+    porVer.forEach(function (el) { ojo.observe(el); });
+  } else { porVer.forEach(function (el) { el.classList.add('visto'); }); }
+
+  /* ── Aparecer al desplazarse (títulos, textos, tarjetas) ── */
+  if ('IntersectionObserver' in window) {
+    var grupos = [
+      ['.hoja h2', 'titulo', 0, 0],
+      ['.hoja .entrada', '', 0, 0.12],
+      ['.caja-bloque, .privado, .cierre', 'zoom', 0, 0],
+      ['.lista-caja li', 'izq', 0.1, 0.25],
+      ['.tableta', 'zoom', 0, 0.1],
+      ['.caja-colores, .caja-mandos, .caja-aviso', '', 0, 0.2],
+      ['.fun-foto', 'zoom', 0, 0],
+      ['.hecho', '', 0.14, 0.1],
+      ['.privado-pie', '', 0, 0.2],
+      ['.faq details', '', 0.07, 0],
+      ['.cierre p, .cierre .boton', '', 0, 0.25],
+      ['.pie .ancho > *', '', 0.12, 0]
+    ];
+    var mirador = new IntersectionObserver(function (es) {
+      es.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var el = e.target; el.classList.add('visto'); mirador.unobserve(el);
+        // Al terminar se quita la marca, para que el elemento recupere sus propias transiciones.
+        setTimeout(function () { el.removeAttribute('data-aparece'); el.classList.remove('visto'); },
+          1700 + 1000 * (parseFloat(el.style.getPropertyValue('--d')) || 0));
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
+    grupos.forEach(function (g) {
+      var cuenta = new Map();
+      doc.querySelectorAll(g[0]).forEach(function (el) {
+        var n = cuenta.get(el.parentNode) || 0; cuenta.set(el.parentNode, n + 1);
+        if (g[1] === 'titulo') {
+          // El recorte va en un bloque interior: si se recortara el propio título, no se detectaría al entrar en pantalla.
+          var dentro = doc.createElement('span'); dentro.className = 'sube';
+          while (el.firstChild) dentro.appendChild(el.firstChild);
+          el.appendChild(dentro);
+        }
+        el.setAttribute('data-aparece', g[1]);
+        el.style.setProperty('--d', (g[3] + n * g[2]).toFixed(2) + 's');
+        mirador.observe(el);
+      });
+    });
+  }
+
+  /* ── Funciones: el teléfono cambia de pantalla con el texto ── */
+  var rejilla = $('funRejilla'), bloques = rejilla.querySelectorAll('.funcion'), fotos = $('funTelefono').querySelectorAll('img');
+  var riel = $('funPuntos');
+  fotos.forEach(function (f, i) { var punto = doc.createElement('i'); if (i === 0) punto.className = 'activa'; riel.appendChild(punto); });
+  var puntosFun = riel.querySelectorAll('i');
+  function activar(n) {
+    bloques.forEach(function (b, i) { b.classList.toggle('activa', i === n); });
+    fotos.forEach(function (f, i) { f.classList.toggle('activa', i === n); f.classList.toggle('antes', i < n); });
+    puntosFun.forEach(function (q, i) { q.classList.toggle('activa', i === n); });
+  }
+  if ('IntersectionObserver' in window) {
+    rejilla.classList.add('lista');
+    var foco = new IntersectionObserver(function (es) {
+      es.forEach(function (e) { if (e.isIntersecting) activar(Array.prototype.indexOf.call(bloques, e.target)); });
+    }, { rootMargin: '-45% 0px -45% 0px', threshold: 0 });
+    bloques.forEach(function (b) { foco.observe(b); });
+  }
+
+  /* ── Modo caja: demostración ── */
+  var caja = $('caja'), SEGUNDOS = 8;
+  var dia = {
+    total: 16295, pagos: 5,
+    ultimo: { n: 'Anderson Baz***', b: 'Yape', c: 1550, t: 'hace 2 min' },
+    antes: [{ n: 'María Fernanda Quispe', b: 'Plin', c: 4000, t: 'hace 18 min' }, { n: 'Roberto Tom***', b: 'Yape', c: 1045, t: 'hace 47 min' }]
+  };
+  var ejemplos = [
+    { n: 'Lucía Paredes', b: 'Yape', c: 2500, f: 'Lucía Paredes te ha yapeado veinticinco soles' },
+    { n: 'Carlos Men***', b: 'Yape', c: 800, f: 'Carlos te ha yapeado ocho soles' },
+    { n: 'Rosa Huamán', b: 'Plin', c: 4250, f: 'Rosa Huamán te ha plineado cuarenta y dos soles con cincuenta céntimos' },
+    { n: 'Jorge Cas***', b: 'Yape', c: 1200, f: 'Jorge te ha yapeado doce soles' },
+    { n: 'Milagros Torres', b: 'Yape', c: 6000, f: 'Milagros Torres te ha yapeado sesenta soles' }
+  ];
+  var turno = 0, enPantalla = null, tic = null, cierre = null;
+  function soles(c) { return (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+  function pintarNormal() {
+    $('cjMonto').textContent = soles(dia.ultimo.c);
+    $('cjNombre').textContent = dia.ultimo.n;
+    $('cjDato').textContent = dia.ultimo.b + ' · ' + dia.ultimo.t;
+    $('cjCuenta').textContent = 'Hoy · ' + dia.pagos + ' pagos';
+    $('cjTotal').textContent = 'S/ ' + soles(dia.total);
+    var ul = $('cjFilas'); ul.textContent = '';
+    dia.antes.slice(0, 2).forEach(function (p) {
+      var li = doc.createElement('li'), d = doc.createElement('div'), b = doc.createElement('b'), s = doc.createElement('strong');
+      b.textContent = p.n; d.appendChild(b); d.appendChild(doc.createTextNode(p.b + ' · ' + p.t));
+      s.textContent = 'S/ ' + soles(p.c); li.appendChild(d); li.appendChild(s); ul.appendChild(li);
+    });
+  }
+  function asentar() {
+    clearInterval(tic); clearTimeout(cierre);
+    if (!enPantalla) return;
+    if (dia.ultimo.t === 'ahora mismo') dia.ultimo.t = 'hace un momento';
+    dia.antes.unshift(dia.ultimo);
+    dia.ultimo = { n: enPantalla.n, b: enPantalla.b, c: enPantalla.c, t: 'ahora mismo' };
+    enPantalla = null; pintarNormal();
+    caja.dataset.estado = 'normal';
+    $('cjPago').setAttribute('aria-hidden', 'true'); $('pgVisto').tabIndex = -1;
+  }
+  function cuenta(s) { $('pgCuenta').textContent = 'Vuelve a la vista normal en ' + s + ' s, o pulsa Visto.'; }
+  function mostrar(p) {
+    asentar();
+    enPantalla = p; dia.total += p.c; dia.pagos += 1;
+    $('pgMonto').textContent = soles(p.c);
+    $('pgNombre').textContent = p.n;
+    $('pgApp').textContent = p.b;
+    $('pgHoy').textContent = 'Hoy llevas S/ ' + soles(dia.total) + ' en ' + dia.pagos + ' pagos';
+    $('cajaLector').textContent = 'Pago recibido: ' + soles(p.c) + ' soles de ' + p.n + '.';
+    var barra = $('pgBarra'), queda = SEGUNDOS; cuenta(queda);
+    barra.style.transition = 'none'; barra.style.transform = 'scaleX(1)';
+    caja.dataset.estado = 'normal'; void caja.offsetWidth;          // reinicia la animación de entrada
+    caja.dataset.estado = 'pago';
+    $('cjPago').setAttribute('aria-hidden', 'false'); $('pgVisto').tabIndex = 0;
+    if (!calma) { barra.style.transition = 'transform ' + SEGUNDOS + 's linear'; barra.style.transform = 'scaleX(0)'; }
+    tic = setInterval(function () { queda -= 1; if (queda > 0) cuenta(queda); }, 1000);
+    cierre = setTimeout(asentar, SEGUNDOS * 1000);
+  }
+  pintarNormal();
+  // El aviso usa el color elegido en la app: aquí se puede probar con los seis.
+  var puntos = $('cajaColores').querySelectorAll('button'), bloqueCaja = caja.closest('.caja-bloque');
+  puntos.forEach(function (b) {
+    b.addEventListener('click', function () {
+      puntos.forEach(function (o) { o.setAttribute('aria-pressed', o === b ? 'true' : 'false'); });
+      ['f1', 'f2', 'luz'].forEach(function (k) { caja.style.setProperty('--' + k, b.dataset[k]); });
+      bloqueCaja.style.setProperty('--luz', b.dataset.luz);
+    });
+  });
+  $('pgVisto').addEventListener('click', asentar);
+  // La primera vez que la demostración queda a la vista, llega un pago solo (sin voz) para que se vea cómo es.
+  if ('IntersectionObserver' in window) {
+    var estreno = new IntersectionObserver(function (es) {
+      if (!es[0].isIntersecting) return;
+      estreno.disconnect();
+      setTimeout(function () { if (turno === 0 && !enPantalla) { mostrar(ejemplos[0]); turno = 1; } }, 900);
+    }, { threshold: 0.75 });
+    estreno.observe(caja);
+  }
+  $('simular').addEventListener('click', function () {
+    this.classList.remove('late');
+    var p = ejemplos[turno % ejemplos.length]; turno += 1;
+    $('cajaVoz').textContent = '';
+    mostrar(p);
+    if ($('conVoz').checked) {
+      decir(p.f, { fin: function (ok, motivo) { if (!ok) $('cajaVoz').textContent = motivoVisible(motivo); } });
+    }
+  });
+})();
+</script>
+</body>
+</html>
